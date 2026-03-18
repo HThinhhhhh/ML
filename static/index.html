@@ -1,0 +1,612 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Traffic Sign Recognition AI</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0a0e1a;
+      --surface: #111827;
+      --surface2: #1a2236;
+      --border: rgba(255,255,255,0.07);
+      --accent: #6366f1;
+      --accent2: #8b5cf6;
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #e2e8f0;
+      --muted: #64748b;
+      --card-glow: rgba(99,102,241,0.15);
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    body::before {
+      content: '';
+      position: fixed;
+      inset: 0;
+      background-image:
+        linear-gradient(rgba(99,102,241,0.03) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(99,102,241,0.03) 1px, transparent 1px);
+      background-size: 50px 50px;
+      pointer-events: none;
+      z-index: 0;
+    }
+    .orb { position: fixed; border-radius: 50%; pointer-events: none; filter: blur(80px); opacity: 0.2; z-index: 0; }
+    .orb-1 { width: 500px; height: 500px; background: #6366f1; top: -150px; left: -150px; }
+    .orb-2 { width: 400px; height: 400px; background: #8b5cf6; bottom: -100px; right: -100px; }
+
+    .container { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem 4rem; }
+
+    header { text-align: center; padding: 3rem 0 2rem; }
+    .badge {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      background: rgba(99,102,241,0.15); border: 1px solid rgba(99,102,241,0.3);
+      border-radius: 999px; padding: 0.35rem 1rem; font-size: 0.78rem;
+      font-weight: 500; color: #a5b4fc; margin-bottom: 1.2rem;
+      letter-spacing: 0.05em; text-transform: uppercase;
+    }
+    header h1 {
+      font-size: clamp(2rem,5vw,3.2rem); font-weight: 800;
+      background: linear-gradient(135deg,#e2e8f0,#a5b4fc,#8b5cf6);
+      -webkit-background-clip:text; -webkit-text-fill-color:transparent; background-clip:text;
+      line-height:1.2; margin-bottom:1rem;
+    }
+    header p { color:var(--muted); font-size:1.05rem; max-width:550px; margin:0 auto 1.5rem; line-height:1.7; }
+    #status-bar {
+      display: inline-flex; align-items: center; gap: 0.7rem;
+      background: var(--surface2); border: 1px solid var(--border);
+      border-radius: 999px; padding: 0.5rem 1.2rem; font-size: 0.82rem; color: var(--muted);
+    }
+    .dot { width:8px;height:8px;border-radius:50%;background:var(--muted);flex-shrink:0; }
+    .dot.green { background:var(--success);box-shadow:0 0 8px var(--success);animation:pulse 2s infinite; }
+    .dot.yellow { background:var(--warning);box-shadow:0 0 8px var(--warning); }
+    @keyframes pulse { 0%,100%{opacity:1}50%{opacity:0.5} }
+
+    /* Top row: model + upload */
+    .top-grid { display:grid; grid-template-columns:1fr 1fr; gap:1.5rem; margin-top:2rem; }
+    @media(max-width:768px){.top-grid{grid-template-columns:1fr;}}
+
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 20px; padding: 1.8rem;
+      transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    .card:hover { border-color:rgba(99,102,241,0.3); box-shadow:0 0 30px var(--card-glow); }
+    .card-title {
+      font-size:0.75rem; font-weight:600; text-transform:uppercase;
+      letter-spacing:0.1em; color:var(--muted); margin-bottom:1.2rem;
+      display:flex; align-items:center; gap:0.5rem;
+    }
+
+    .select-wrap { position:relative; }
+    select {
+      width:100%; background:var(--surface2); border:1px solid var(--border);
+      border-radius:10px; color:var(--text); padding:0.75rem 1rem;
+      font-size:0.9rem; font-family:'Inter',sans-serif; appearance:none;
+      cursor:pointer; outline:none; transition:border-color 0.2s;
+    }
+    select:focus { border-color:var(--accent); }
+    .select-arrow { position:absolute;right:1rem;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none; }
+
+    .btn {
+      display:inline-flex;align-items:center;gap:0.5rem;
+      background:linear-gradient(135deg,var(--accent),var(--accent2));
+      color:white;border:none;border-radius:10px;padding:0.75rem 1.5rem;
+      font-size:0.9rem;font-weight:600;cursor:pointer;
+      transition:opacity 0.2s,transform 0.15s,box-shadow 0.2s;
+      font-family:'Inter',sans-serif; white-space:nowrap;
+    }
+    .btn:hover { opacity:0.9;transform:translateY(-1px);box-shadow:0 8px 25px rgba(99,102,241,0.35); }
+    .btn:active { transform:translateY(0); }
+    .btn:disabled { opacity:0.4;cursor:not-allowed;transform:none; }
+    .btn-ghost {
+      display:inline-flex;align-items:center;gap:0.5rem;
+      background:var(--surface2);border:1px solid var(--border);color:var(--text);
+      border-radius:10px;padding:0.75rem 1.2rem;font-size:0.9rem;font-weight:500;
+      cursor:pointer;transition:border-color 0.2s,background 0.2s;
+      font-family:'Inter',sans-serif; white-space:nowrap;
+    }
+    .btn-ghost:hover { border-color:rgba(99,102,241,0.4);background:rgba(99,102,241,0.08); }
+    .btn-row { display:flex;gap:0.8rem;margin-top:1rem;align-items:center; }
+    .model-status { margin-top:0.8rem;font-size:0.82rem;color:var(--muted);min-height:1.2em; }
+    .model-status.ok { color:var(--success); }
+    .model-status.err { color:var(--danger); }
+
+    /* Tabs */
+    .tabs { display:flex;gap:0.5rem;margin-bottom:1.2rem; }
+    .tab {
+      padding:0.5rem 1rem;border-radius:8px;font-size:0.85rem;font-weight:500;
+      cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--muted);
+      font-family:'Inter',sans-serif;transition:all 0.2s;
+    }
+    .tab.active { background:rgba(99,102,241,0.15);border-color:rgba(99,102,241,0.4);color:#a5b4fc; }
+
+    /* Upload drop zone */
+    #drop-zone {
+      border:2px dashed rgba(99,102,241,0.35);border-radius:16px;padding:2rem 1.5rem;
+      text-align:center;cursor:pointer;transition:border-color 0.25s,background 0.25s;
+      background:rgba(99,102,241,0.03);
+    }
+    #drop-zone.dragover { border-color:var(--accent);background:rgba(99,102,241,0.08); }
+    #drop-zone svg { margin-bottom:0.8rem;opacity:0.5; }
+    #drop-zone p { font-size:0.9rem;color:var(--muted); }
+    #drop-zone .hint { font-size:0.75rem;margin-top:0.3rem; }
+    #file-input { display:none; }
+    #preview-wrap { display:none;margin-top:1rem;position:relative; }
+    #preview-img { width:100%;max-height:180px;object-fit:contain;border-radius:12px;border:1px solid var(--border);background:#000; }
+    #clear-btn {
+      position:absolute;top:0.5rem;right:0.5rem;background:rgba(0,0,0,0.6);
+      border:none;color:white;border-radius:6px;width:28px;height:28px;cursor:pointer;
+      font-size:1rem;display:flex;align-items:center;justify-content:center;transition:background 0.2s;
+    }
+    #clear-btn:hover { background:var(--danger); }
+
+    /* PPM browser full width card */
+    #ppm-section { margin-top:1.5rem; }
+    .ppm-toolbar {
+      display:flex;align-items:center;gap:0.8rem;margin-bottom:1rem;flex-wrap:wrap;
+    }
+    .ppm-search {
+      flex:1;min-width:160px;background:var(--surface2);border:1px solid var(--border);
+      border-radius:10px;color:var(--text);padding:0.6rem 1rem;font-size:0.85rem;
+      font-family:'Inter',sans-serif;outline:none;transition:border-color 0.2s;
+    }
+    .ppm-search:focus { border-color:var(--accent); }
+    .ppm-count { font-size:0.8rem;color:var(--muted);white-space:nowrap; }
+
+    .ppm-grid {
+      display:grid;
+      grid-template-columns:repeat(auto-fill,minmax(85px,1fr));
+      gap:0.6rem;
+      max-height:360px;
+      overflow-y:auto;
+      padding-right:4px;
+    }
+    .ppm-grid::-webkit-scrollbar { width:6px; }
+    .ppm-grid::-webkit-scrollbar-track { background:transparent; }
+    .ppm-grid::-webkit-scrollbar-thumb { background:rgba(255,255,255,0.1);border-radius:3px; }
+
+    .ppm-thumb {
+      position:relative;border-radius:10px;overflow:hidden;cursor:pointer;
+      border:2px solid transparent;transition:border-color 0.2s,transform 0.15s;
+      background:var(--surface2);aspect-ratio:1;
+    }
+    .ppm-thumb:hover { border-color:rgba(99,102,241,0.5);transform:scale(1.04); }
+    .ppm-thumb.selected { border-color:var(--accent);box-shadow:0 0 12px rgba(99,102,241,0.5); }
+    .ppm-thumb img { width:100%;height:100%;object-fit:cover;display:block; }
+    .ppm-thumb-label {
+      position:absolute;bottom:0;left:0;right:0;background:rgba(0,0,0,0.75);
+      font-size:0.6rem;color:#94a3b8;text-align:center;padding:2px 4px;
+      white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+    }
+    .ppm-thumb-skeleton {
+      background:linear-gradient(90deg,var(--surface2) 25%,rgba(255,255,255,0.05) 50%,var(--surface2) 75%);
+      background-size:200% 100%;
+      animation:shimmer 1.2s infinite;
+      border-radius:10px;aspect-ratio:1;
+    }
+    @keyframes shimmer { to{background-position:-200% 0;} }
+
+    .ppm-pagination {
+      display:flex;align-items:center;justify-content:center;gap:0.5rem;margin-top:1rem;flex-wrap:wrap;
+    }
+    .page-btn {
+      width:32px;height:32px;border-radius:8px;border:1px solid var(--border);
+      background:var(--surface2);color:var(--text);font-size:0.82rem;
+      cursor:pointer;font-family:'Inter',sans-serif;transition:all 0.2s;
+      display:flex;align-items:center;justify-content:center;
+    }
+    .page-btn:hover { border-color:rgba(99,102,241,0.4);background:rgba(99,102,241,0.08); }
+    .page-btn.active { background:rgba(99,102,241,0.2);border-color:var(--accent);color:#a5b4fc; }
+    .page-btn:disabled { opacity:0.3;cursor:not-allowed; }
+    .page-info { font-size:0.82rem;color:var(--muted);padding:0 0.5rem; }
+
+    /* Selected PPM badge */
+    #selected-ppm-banner {
+      display:none;margin-top:0.8rem;background:rgba(99,102,241,0.1);
+      border:1px solid rgba(99,102,241,0.3);border-radius:10px;
+      padding:0.6rem 1rem;font-size:0.85rem;color:#a5b4fc;
+      display:flex;align-items:center;gap:0.8rem;justify-content:space-between;
+    }
+    #selected-ppm-banner.visible { display:flex; }
+    #deselect-ppm { background:none;border:none;color:var(--muted);cursor:pointer;font-size:1.1rem; }
+    #deselect-ppm:hover { color:var(--danger); }
+
+    /* Results */
+    #results-section { margin-top:1.5rem; display:none; }
+    #results-section.show { display:block; }
+    .result-top { display:grid;grid-template-columns:200px 1fr;gap:2rem;align-items:start; }
+    @media(max-width:600px){.result-top{grid-template-columns:1fr;}}
+    .result-img-wrap img {
+      width:100%;border-radius:14px;border:1px solid var(--border);
+      object-fit:contain;max-height:200px;background:#000;
+    }
+    .top-pred { margin-bottom:1.5rem; }
+    .top-pred .emoji { font-size:2.5rem;line-height:1;margin-bottom:0.5rem; }
+    .top-pred .classname {
+      font-size:1.5rem;font-weight:700;
+      background:linear-gradient(135deg,#e2e8f0,#a5b4fc);
+      -webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;
+      margin-bottom:0.3rem;
+    }
+    .top-pred .confidence { font-size:1.1rem;color:var(--success);font-weight:600; }
+    .predictions-list { list-style:none; }
+    .pred-item {
+      display:flex;align-items:center;gap:0.8rem;padding:0.65rem 0;
+      border-bottom:1px solid var(--border);animation:fadeIn 0.4s ease forwards;opacity:0;
+    }
+    .pred-item:last-child { border-bottom:none; }
+    @keyframes fadeIn { to{opacity:1;} }
+    .pred-rank {
+      width:26px;height:26px;border-radius:8px;display:flex;align-items:center;
+      justify-content:center;font-size:0.75rem;font-weight:700;flex-shrink:0;
+    }
+    .rank-1{background:linear-gradient(135deg,#f59e0b,#d97706);color:white;}
+    .rank-2{background:rgba(148,163,184,0.2);color:#94a3b8;}
+    .rank-3{background:rgba(148,163,184,0.1);color:#94a3b8;}
+    .rank-other{background:rgba(148,163,184,0.05);color:var(--muted);}
+    .pred-emoji{font-size:1.2rem;flex-shrink:0;}
+    .pred-info{flex:1;min-width:0;}
+    .pred-name{font-size:0.88rem;font-weight:500;}
+    .pred-bar-wrap{margin-top:4px;height:4px;background:rgba(255,255,255,0.06);border-radius:999px;overflow:hidden;}
+    .pred-bar{height:100%;border-radius:999px;background:linear-gradient(90deg,var(--accent),var(--accent2));transition:width 0.7s cubic-bezier(0.23,1,0.32,1);}
+    .pred-prob{font-size:0.85rem;font-weight:600;color:var(--accent);flex-shrink:0;min-width:50px;text-align:right;}
+
+    .spinner{display:inline-block;width:18px;height:18px;border:2px solid rgba(255,255,255,0.3);border-top-color:white;border-radius:50%;animation:spin 0.7s linear infinite;}
+    @keyframes spin{to{transform:rotate(360deg);}}
+
+    #toast{position:fixed;bottom:2rem;right:2rem;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:0.9rem 1.3rem;font-size:0.88rem;max-width:320px;transform:translateY(100px);opacity:0;transition:all 0.3s cubic-bezier(0.23,1,0.32,1);z-index:100;}
+    #toast.show{transform:translateY(0);opacity:1;}
+    #toast.error{border-color:var(--danger);color:var(--danger);}
+    #toast.success{border-color:var(--success);color:var(--success);}
+  </style>
+</head>
+<body>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+
+  <div class="container">
+    <header>
+      <div class="badge">🚦 Deep Learning · Spatial Transformer Network</div>
+      <h1>Traffic Sign Recognition AI</h1>
+      <p>Nhận dạng biển báo giao thông bằng mô hình Deep Neural Network với Spatial Transformer.</p>
+      <div id="status-bar">
+        <span class="dot" id="status-dot"></span>
+        <span id="status-text">Đang kiểm tra...</span>
+      </div>
+    </header>
+
+    <!-- Model + Upload row -->
+    <div class="top-grid">
+
+      <!-- Model card -->
+      <div class="card">
+        <div class="card-title">🤖 Chọn Model Checkpoint</div>
+        <div class="select-wrap">
+          <select id="model-select"><option value="">-- Đang tải... --</option></select>
+          <span class="select-arrow">▾</span>
+        </div>
+        <div class="btn-row">
+          <button class="btn" onclick="loadModel()">Tải Model</button>
+          <button class="btn-ghost" onclick="refreshModels()">🔄 Làm mới</button>
+        </div>
+        <div class="model-status" id="model-msg"></div>
+      </div>
+
+      <!-- Source card with tabs -->
+      <div class="card">
+        <div class="card-title">📤 Chọn Ảnh</div>
+        <div class="tabs">
+          <button class="tab active" id="tab-upload" onclick="switchTab('upload')">⬆ Upload file</button>
+          <button class="tab" id="tab-ppm" onclick="switchTab('ppm')">🗂 Chọn từ dataset PPM</button>
+        </div>
+
+        <!-- Upload pane -->
+        <div id="pane-upload">
+          <div id="drop-zone" onclick="document.getElementById('file-input').click()"
+               ondragover="onDrag(event,true)" ondragleave="onDrag(event,false)" ondrop="onDrop(event)">
+            <svg width="36" height="36" fill="none" viewBox="0 0 24 24" stroke="#6366f1" stroke-width="1.5">
+              <path stroke-linecap="round" stroke-linejoin="round"
+                d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5"/>
+            </svg>
+            <p>Kéo thả hoặc <strong style="color:#a5b4fc">nhấn để chọn</strong></p>
+            <p class="hint">JPG · PNG · PPM và các định dạng ảnh khác</p>
+            <input type="file" id="file-input" accept="image/*,.ppm" onchange="onFileSelect(event)" />
+          </div>
+          <div id="preview-wrap">
+            <img id="preview-img" src="" alt="Preview" />
+            <button id="clear-btn" onclick="clearUpload()">✕</button>
+          </div>
+        </div>
+
+        <!-- PPM browser pane (collapsed, shown when tab-ppm active) -->
+        <div id="pane-ppm" style="display:none;">
+          <div id="selected-ppm-banner">
+            <span id="selected-ppm-name">—</span>
+            <button id="deselect-ppm" onclick="deselectPPM()" title="Bỏ chọn">✕</button>
+          </div>
+          <p style="font-size:0.82rem;color:var(--muted);margin-top:0.5rem;">Chọn ảnh từ panel Dataset bên dưới 👇</p>
+        </div>
+
+        <div class="btn-row" style="margin-top:1rem;">
+          <button class="btn" id="predict-btn" onclick="predict()" disabled>
+            <span id="predict-label">🔍 Nhận Dạng</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- PPM Dataset Browser -->
+    <div id="ppm-section" class="card" style="margin-top:1.5rem;">
+      <div class="card-title">🗂 Dataset PPM Browser <span id="ppm-total-badge" style="font-size:0.7rem;color:var(--muted);margin-left:0.5rem;"></span></div>
+      <div class="ppm-toolbar">
+        <input type="text" class="ppm-search" id="ppm-search" placeholder="🔍 Tìm theo tên file..." oninput="debouncedSearch()" />
+        <button class="btn-ghost" onclick="loadPPMPage(1)">🔄 Làm mới</button>
+        <span class="ppm-count" id="ppm-count-label"></span>
+      </div>
+      <div class="ppm-grid" id="ppm-grid"></div>
+      <div class="ppm-pagination" id="ppm-pagination"></div>
+    </div>
+
+    <!-- Results -->
+    <div id="results-section" class="card">
+      <div class="card-title">📊 Kết Quả Dự Đoán</div>
+      <div class="result-top">
+        <div class="result-img-wrap"><img id="result-img" src="" alt="Input" /></div>
+        <div>
+          <div class="top-pred" id="top-pred-info"></div>
+          <ul class="predictions-list" id="pred-list"></ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+  <div id="toast"></div>
+
+  <script>
+    let selectedFile = null;
+    let selectedPPM = null;
+    let modelLoaded = false;
+    let currentTab = 'upload';
+    let ppmCurrentPage = 1;
+    let ppmTotalPages = 1;
+
+    // ---- Init ----
+    window.onload = () => { checkStatus(); refreshModels(); loadPPMPage(1); };
+
+    async function checkStatus() {
+      try {
+        const d = await fetch('/api/status').then(r=>r.json());
+        const dot = document.getElementById('status-dot');
+        const txt = document.getElementById('status-text');
+        if (d.cuda_available) {
+          dot.className='dot green'; txt.textContent=`GPU: ${d.gpu_name}`;
+        } else { dot.className='dot yellow'; txt.textContent='CPU Mode'; }
+        if (d.ppm_count) document.getElementById('ppm-total-badge').textContent = `(${d.ppm_count.toLocaleString()} ảnh)`;
+        if (d.model_loaded) { modelLoaded=true; setModelMsg('✅ Model đã sẵn sàng','ok'); updatePredictBtn(); }
+      } catch(e) { document.getElementById('status-text').textContent='Server chưa kết nối'; }
+    }
+
+    async function refreshModels() {
+      const sel = document.getElementById('model-select');
+      try {
+        const d = await fetch('/api/models').then(r=>r.json());
+        sel.innerHTML='';
+        if (!d.models.length) { sel.innerHTML='<option value="">-- Chưa có checkpoint --</option>'; return; }
+        d.models.forEach(m => {
+          const opt=document.createElement('option');
+          opt.value=m; opt.textContent=`Epoch ${m.replace('model_','').replace('.pth','')} — ${m}`;
+          sel.appendChild(opt);
+        });
+        sel.selectedIndex=d.models.length-1;
+      } catch(e) { sel.innerHTML='<option value="">-- Lỗi kết nối --</option>'; }
+    }
+
+    async function loadModel() {
+      const model_path = document.getElementById('model-select').value;
+      if (!model_path) { toast('Chọn một checkpoint trước!','error'); return; }
+      setModelMsg('⏳ Đang tải...','');
+      try {
+        const d = await fetch('/api/load_model',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model_path})}).then(r=>r.json());
+        if (d.success) { modelLoaded=true; setModelMsg(`✅ ${d.message}`,'ok'); toast('Model tải thành công!','success'); updatePredictBtn(); }
+        else throw new Error(d.error);
+      } catch(e) { setModelMsg('❌ Lỗi: '+e.message,'err'); toast('Lỗi: '+e.message,'error'); }
+    }
+
+    function setModelMsg(text, cls) {
+      const el=document.getElementById('model-msg'); el.textContent=text; el.className='model-status '+cls;
+    }
+
+    // ---- Tabs ----
+    function switchTab(tab) {
+      currentTab=tab;
+      document.getElementById('pane-upload').style.display=tab==='upload'?'block':'none';
+      document.getElementById('pane-ppm').style.display=tab==='ppm'?'block':'none';
+      document.getElementById('tab-upload').className='tab'+(tab==='upload'?' active':'');
+      document.getElementById('tab-ppm').className='tab'+(tab==='ppm'?' active':'');
+      if (tab==='upload') { deselectPPM(); } else { clearUpload(); }
+      updatePredictBtn();
+    }
+
+    // ---- Upload ----
+    function onFileSelect(e) { const f=e.target.files[0]; if(f) setFile(f); }
+    function onDrag(e,a) { e.preventDefault(); document.getElementById('drop-zone').classList.toggle('dragover',a); }
+    function onDrop(e) {
+      e.preventDefault(); document.getElementById('drop-zone').classList.remove('dragover');
+      const f=e.dataTransfer.files[0];
+      if(f&&(f.type.startsWith('image/')||f.name.toLowerCase().endsWith('.ppm'))) setFile(f);
+      else toast('Vui lòng chọn file ảnh!','error');
+    }
+    function setFile(file) {
+      selectedFile=file;
+      const reader=new FileReader();
+      reader.onload=ev=>{ document.getElementById('preview-img').src=ev.target.result; document.getElementById('preview-wrap').style.display='block'; };
+      reader.readAsDataURL(file);
+      updatePredictBtn();
+    }
+    function clearUpload() {
+      selectedFile=null;
+      document.getElementById('preview-wrap').style.display='none';
+      document.getElementById('file-input').value='';
+      updatePredictBtn();
+    }
+
+    // ---- PPM Browser ----
+    async function loadPPMPage(page) {
+      ppmCurrentPage=page;
+      const search=document.getElementById('ppm-search').value.trim();
+      const grid=document.getElementById('ppm-grid');
+
+      // Show skeletons
+      grid.innerHTML='';
+      for(let i=0;i<40;i++){const d=document.createElement('div');d.className='ppm-thumb-skeleton';grid.appendChild(d);}
+
+      try {
+        const url=`/api/ppm_images?page=${page}&per_page=40&search=${encodeURIComponent(search)}`;
+        const d=await fetch(url).then(r=>r.json());
+        ppmTotalPages=d.total_pages;
+        document.getElementById('ppm-count-label').textContent=search?`${d.total} kết quả`:` `;
+        renderPPMGrid(d.files);
+        renderPagination(page,d.total_pages);
+      } catch(e) { grid.innerHTML='<p style="color:var(--muted);padding:1rem;">Lỗi tải danh sách PPM</p>'; }
+    }
+
+    function renderPPMGrid(files) {
+      const grid=document.getElementById('ppm-grid');
+      grid.innerHTML='';
+      if(!files.length){grid.innerHTML='<p style="color:var(--muted);padding:1rem;grid-column:1/-1;">Không tìm thấy ảnh.</p>';return;}
+      files.forEach(filename=>{
+        const wrap=document.createElement('div');
+        wrap.className='ppm-thumb'+(selectedPPM===filename?' selected':'');
+        wrap.title=filename;
+        wrap.innerHTML=`<img src="/api/ppm_preview/${encodeURIComponent(filename)}" loading="lazy" alt="${filename}" /><div class="ppm-thumb-label">${filename}</div>`;
+        wrap.onclick=()=>selectPPM(filename);
+        grid.appendChild(wrap);
+      });
+    }
+
+    function renderPagination(current, total) {
+      const pag=document.getElementById('ppm-pagination');
+      pag.innerHTML='';
+      if(total<=1)return;
+
+      const addBtn=(label,page,disabled,active)=>{
+        const b=document.createElement('button');
+        b.className='page-btn'+(active?' active':'');
+        b.textContent=label; b.disabled=disabled;
+        if(!disabled) b.onclick=()=>loadPPMPage(page);
+        pag.appendChild(b);
+      };
+
+      addBtn('◀',current-1,current===1,false);
+      // Show max 7 page buttons
+      let start=Math.max(1,current-3), end=Math.min(total,start+6);
+      start=Math.max(1,end-6);
+      if(start>1){addBtn('1',1,false,false); if(start>2){const sp=document.createElement('span');sp.textContent='…';sp.style.cssText='color:var(--muted);padding:0 0.3rem;';pag.appendChild(sp);}}
+      for(let p=start;p<=end;p++) addBtn(p,p,false,p===current);
+      if(end<total){if(end<total-1){const sp=document.createElement('span');sp.textContent='…';sp.style.cssText='color:var(--muted);padding:0 0.3rem;';pag.appendChild(sp);} addBtn(total,total,false,false);}
+      addBtn('▶',current+1,current===total,false);
+
+      const info=document.createElement('span');
+      info.className='page-info'; info.textContent=`Trang ${current}/${total}`;
+      pag.appendChild(info);
+    }
+
+    function selectPPM(filename) {
+      selectedPPM=filename;
+      // Update banner
+      const banner=document.getElementById('selected-ppm-banner');
+      banner.className='visible';
+      document.getElementById('selected-ppm-name').textContent=`✅ Đã chọn: ${filename}`;
+      // Highlight in grid
+      document.querySelectorAll('.ppm-thumb').forEach(el=>el.classList.toggle('selected',el.title===filename));
+      // Switch to ppm tab if not already there
+      if(currentTab!=='ppm') switchTab('ppm');
+      updatePredictBtn();
+    }
+
+    function deselectPPM() {
+      selectedPPM=null;
+      document.getElementById('selected-ppm-banner').className='';
+      document.querySelectorAll('.ppm-thumb').forEach(el=>el.classList.remove('selected'));
+      updatePredictBtn();
+    }
+
+    let searchTimer;
+    function debouncedSearch() { clearTimeout(searchTimer); searchTimer=setTimeout(()=>loadPPMPage(1),400); }
+
+    // ---- Predict ----
+    function updatePredictBtn() {
+      const hasInput=(currentTab==='upload'&&selectedFile)||(currentTab==='ppm'&&selectedPPM);
+      document.getElementById('predict-btn').disabled=!(hasInput&&modelLoaded);
+    }
+
+    async function predict() {
+      const btn=document.getElementById('predict-btn');
+      const label=document.getElementById('predict-label');
+      btn.disabled=true; label.innerHTML='<span class="spinner"></span> Đang xử lý...';
+
+      const formData=new FormData();
+      if(currentTab==='upload'&&selectedFile) formData.append('file',selectedFile);
+      else if(currentTab==='ppm'&&selectedPPM) formData.append('ppm_filename',selectedPPM);
+      else { toast('Chưa chọn ảnh!','error'); btn.disabled=false; label.innerHTML='🔍 Nhận Dạng'; return; }
+
+      try {
+        const d=await fetch('/api/predict',{method:'POST',body:formData}).then(r=>r.json());
+        if(!d.success) throw new Error(d.error);
+        showResults(d);
+      } catch(e) { toast('Lỗi: '+e.message,'error'); }
+
+      btn.disabled=false; label.innerHTML='🔍 Nhận Dạng';
+      updatePredictBtn();
+    }
+
+    function showResults(data) {
+      const sec=document.getElementById('results-section');
+      sec.classList.add('show');
+      sec.scrollIntoView({behavior:'smooth',block:'nearest'});
+
+      document.getElementById('result-img').src='data:image/jpeg;base64,'+data.image_preview;
+
+      const top=data.predictions[0];
+      document.getElementById('top-pred-info').innerHTML=`
+        <div class="emoji">${top.emoji}</div>
+        <div class="classname">${top.class_name}</div>
+        <div class="confidence">${top.probability}% độ chính xác</div>`;
+
+      const list=document.getElementById('pred-list');
+      list.innerHTML='';
+      const rc=['rank-1','rank-2','rank-3','rank-other','rank-other'];
+      data.predictions.forEach((p,i)=>{
+        const li=document.createElement('li');
+        li.className='pred-item'; li.style.animationDelay=(i*0.07)+'s';
+        li.innerHTML=`
+          <div class="pred-rank ${rc[i]}">${i+1}</div>
+          <div class="pred-emoji">${p.emoji}</div>
+          <div class="pred-info">
+            <div class="pred-name">${p.class_name}</div>
+            <div class="pred-bar-wrap"><div class="pred-bar" style="width:${p.probability}%"></div></div>
+          </div>
+          <div class="pred-prob">${p.probability}%</div>`;
+        list.appendChild(li);
+      });
+    }
+
+    // ---- Toast ----
+    let toastTimer;
+    function toast(msg,type=''){
+      const el=document.getElementById('toast'); el.textContent=msg; el.className='show '+type;
+      clearTimeout(toastTimer); toastTimer=setTimeout(()=>el.className=type,3500);
+    }
+  </script>
+</body>
+</html>
